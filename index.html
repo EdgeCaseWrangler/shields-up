@@ -133,7 +133,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn[aria-pressed="true"] { background: var(--ink); color: var(--space); border-color: var(--ink); }
 .btn.primary { background: var(--ink); color: var(--space); border-color: var(--ink); }
 .btn.primary:hover { background: #fff; }
-.btn:disabled { opacity: 0.55; cursor: default; }
+/* A locked button stays focusable (aria-disabled) instead of using the disabled
+   attribute. Why: a disabled button can't hold focus, so the browser dropped
+   keyboard players back to the top of the page right after a correct answer. */
+.btn[aria-disabled="true"] { opacity: 0.55; cursor: default; }
+[aria-disabled="true"] { cursor: default; }
+.btn[aria-disabled="true"]:hover, button.line[aria-disabled="true"]:hover, .choice[aria-disabled="true"]:hover { border-color: var(--line); }
+button.line.right[aria-disabled="true"]:hover, .choice.right[aria-disabled="true"]:hover { border-color: var(--good); }
+.btn[aria-pressed="true"][aria-disabled="true"]:hover { border-color: var(--ink); }
 .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
 
 .feedback { border-radius: 12px; padding: 0.75rem 1rem; border-left: 6px solid var(--line); background: var(--panel-2); min-height: 3rem; }
@@ -238,7 +245,7 @@ footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
   </div>
 </header>
 
-<div class="hud">
+<section class="hud" aria-label="Your progress">
   <div class="wrap">
     <div class="xp" id="xp" role="progressbar" aria-label="Experience points" aria-valuemin="0" aria-valuemax="150" aria-valuenow="0">
       <div class="xp-fill" id="xp-fill"></div>
@@ -252,7 +259,7 @@ footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
       <li>5 · Uncharted</li>
     </ol>
   </div>
-</div>
+</section>
 
 <main class="wrap">
   <section class="planet-head stack" aria-labelledby="p1">
@@ -326,7 +333,7 @@ footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
         <ol class="code">
           <li><div class="line"><code>function importProfile(fileText) {</code></div></li>
           <li><div class="line"><code>  const data = JSON.parse(fileText);</code></div></li>
-          <li><div class="line new"><code>  if (typeof data.name !== "string" || data.name.length &gt; 32) {</code><span class="tr"><span class="tag">New</span>If the name isn't plain text, or it's too long…</span></div></li>
+          <li><div class="line new"><code>  if (typeof data.name !== "string" || [...data.name].length &gt; 32) {</code><span class="tr"><span class="tag">New</span>If the name isn't plain text, or it's too long…</span></div></li>
           <li><div class="line new"><code>    throw new Error("Profile name must be text, 32 characters max");</code><span class="tr">…stop the import and tell the player why.</span></div></li>
           <li><div class="line new"><code>  }</code></div></li>
           <li><div class="line new"><code>  profileNameEl.textContent = data.name;</code><span class="tr"><span class="tag">Changed</span>Show the name as text only. Instructions inside stay harmless.</span></div></li>
@@ -453,6 +460,13 @@ $$("[data-w]").forEach((n) => { n.textContent = WORLD[n.dataset.w] || ""; });
 const TOTAL_XP = 150, STEP_XP = 5, STEPS = 6;
 const state = { xp: 0, done: new Set(), miss: new Set() };
 
+/* Lock a group of answer buttons once the right one is picked. */
+function lock(buttons) { buttons.forEach((b) => b.setAttribute("aria-disabled", "true")); }
+function locked(b) { return b.getAttribute("aria-disabled") === "true"; }
+/* Count characters the way a person does: one emoji is one character.
+   Why: JavaScript's .length counts UTF-16 code units, so a heart emoji counts as 2. */
+function charCount(str) { return [...str].length; }
+
 function markCurrent() {
   $$(".step").forEach((s) => s.classList.remove("current"));
   for (let i = 1; i <= STEPS; i++) {
@@ -526,9 +540,10 @@ CARGO.forEach((item, i) => {
   const mk = (label, isUntrusted) => {
     const b = el("button", { type: "button", className: "btn", textContent: label });
     b.addEventListener("click", () => {
+      if (locked(b)) return;
       if (isUntrusted === item.untrusted) {
         li.classList.add("right");
-        $$("button", li).forEach((x) => { x.disabled = true; });
+        lock($$("button", li));
         b.setAttribute("aria-pressed", "true");
         why.replaceChildren(fmt("✓ " + item.why));
         if (++cargoRight === CARGO.length) award(2);
@@ -556,9 +571,11 @@ const LINE_FB = {
 };
 $$("#code-pick .line").forEach((btn) => {
   btn.addEventListener("click", () => {
+    if (locked(btn)) return;
     const n = Number(btn.dataset.line);
     if (n === 3) {
-      $$("#code-pick .line").forEach((b) => { b.classList.remove("wrong"); b.disabled = true; });
+      $$("#code-pick .line").forEach((b) => b.classList.remove("wrong"));
+      lock($$("#code-pick .line"));
       btn.classList.add("right");
       say($("#s3-fb"), "good", "Line 3. `innerHTML` follows any instructions inside `data.name`, and `data.name` came straight from a stranger's file. If you didn't write it, don't trust it.");
       award(3);
@@ -577,8 +594,10 @@ const FIX_FB = {
 };
 $$("#fixes .choice").forEach((btn) => {
   btn.addEventListener("click", () => {
+    if (locked(btn)) return;
     if (btn.dataset.fix === "b") {
-      $$("#fixes .choice").forEach((b) => { b.classList.remove("wrong"); b.disabled = true; });
+      $$("#fixes .choice").forEach((b) => b.classList.remove("wrong"));
+      lock($$("#fixes .choice"));
       btn.classList.add("right");
       say($("#s4-fb"), "good", "That closes it. You changed how the name is displayed, so instructions hidden inside have nobody to obey them. The type and length check is a second shield behind the first.");
       $("#patched").hidden = false;
@@ -612,12 +631,12 @@ function importProfile() {
   const fb = $("#s5-fb"), prof = $("#dev-profile");
   if (name.trim() === "") { say(fb, "nudge", "The profile needs a name before you can import it. Type one, or pick a sample."); return; }
   const a = analyse(name);
-  const tooLong = name.length > 32;
+  const tooLong = charCount(name) > 32;
 
   if (shields) {
     if (tooLong) {
       prof.textContent = "None loaded";
-      say(fb, "good", "Import stopped: \"Profile name must be text, 32 characters max.\" This name is " + name.length + " characters, and the player was told why.");
+      say(fb, "good", "Import stopped: \"Profile name must be text, 32 characters max.\" This name is " + charCount(name) + " characters, and the player was told why.");
       tick("t-long");
     } else if (a.tag) {
       prof.textContent = name;
@@ -668,8 +687,9 @@ const FIELD_FB = {
 };
 $$("#fields .btn").forEach((btn) => {
   btn.addEventListener("click", () => {
+    if (locked(btn)) return;
     if (btn.dataset.field === "actual") {
-      $$("#fields .btn").forEach((b) => { b.disabled = true; });
+      lock($$("#fields .btn"));
       btn.setAttribute("aria-pressed", "true");
       say($("#s6-fb"), "good", "Actual. \"The profile name ran as code\" is the proof. A stranger's file running code inside the app is a drop-everything bug.");
       award(6);
@@ -733,8 +753,10 @@ function finish() {
     r.options.forEach((o) => {
       const b = el("button", { type: "button", className: "choice" }, [fmt(o.t)]);
       b.addEventListener("click", () => {
+        if (locked(b)) return;
         if (o.right) {
-          $$("button", opts).forEach((x) => { x.classList.remove("wrong"); x.disabled = true; });
+          $$("button", opts).forEach((x) => x.classList.remove("wrong"));
+          lock($$("button", opts));
           b.classList.add("right");
           say(fb, "good", o.fb);
           if (++fixed === missed.length) {
