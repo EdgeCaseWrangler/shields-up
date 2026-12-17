@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shields Up</title>
+<style>
+/* Fonts live in this repo (fonts/), so the page loads nothing from other sites.
+   Why: a font loaded from Google tells Google every visitor's IP address, and
+   the page breaks its look if that server is slow or blocked. */
+@font-face { font-family: "Grandstander"; font-weight: 600; font-style: normal; font-display: swap; src: url("fonts/grandstander-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Grandstander"; font-weight: 800; font-style: normal; font-display: swap; src: url("fonts/grandstander-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; font-style: normal; font-display: swap; src: url("fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 700; font-style: normal; font-display: swap; src: url("fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible Mono"; font-weight: 400; font-style: normal; font-display: swap; src: url("fonts/atkinson-hyperlegible-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible Mono"; font-weight: 700; font-style: normal; font-display: swap; src: url("fonts/atkinson-hyperlegible-mono-latin-700-normal.woff2") format("woff2"); }
+
+/* Layout idea: one calm reading column in deep space; the holographic shield
+   (XP bar, title, earned states) is the only loud thing on the page. */
+:root {
+  color-scheme: dark;
+  --space: #130f2a;
+  --panel: #1e1940;
+  --panel-2: #2a2358;
+  --line: #40377a;
+  --ink: #f5f1ff;
+  --muted: #bdb4e2;
+  --holo: linear-gradient(90deg, #ff8ad4, #ffd36e, #8dffb0, #7fd8ff, #c79bff);
+  --accent: #7fd8ff;
+  --good: #8dffb0;
+  --warn: #ffd36e;
+  --bad: #ff9bb0;
+  --font-display: "Grandstander", "Trebuchet MS", "Segoe UI", sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Verdana, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 120px; }
+body {
+  margin: 0;
+  background: var(--space);
+  color: var(--ink);
+  font: 400 1.0625rem/1.6 var(--font-body);
+}
+body::before {
+  content: "";
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 78% 9%, #ffd36e 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 64% 42%, #7fd8ff 50%, transparent 51%),
+    radial-gradient(1px 1px at 31% 63%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 88% 71%, #ff8ad4 50%, transparent 51%),
+    radial-gradient(1px 1px at 8% 86%, #8dffb0 50%, transparent 51%),
+    radial-gradient(1px 1px at 47% 93%, #fff 50%, transparent 51%),
+    radial-gradient(60rem 30rem at 85% -10%, #3a2a7a55, transparent 70%),
+    radial-gradient(50rem 30rem at -10% 60%, #1f4a7a33, transparent 70%);
+}
+.wrap { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.15; margin: 0; }
+p { margin: 0; }
+code, pre { font-family: var(--font-mono); font-size: 0.95em; }
+:not(pre) > code { background: var(--panel-2); border-radius: 6px; padding: 0.08em 0.35em; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+strong { color: #fff; }
+:focus-visible { outline: 3px solid var(--warn); outline-offset: 3px; border-radius: 6px; }
+.stack { display: flex; flex-direction: column; gap: 1rem; }
+
+/* Hero */
+.hero { padding: 3rem 0 1.5rem; }
+.hero h1 {
+  font-size: clamp(2.8rem, 9vw, 4.5rem); font-weight: 800; letter-spacing: -0.01em;
+  background: var(--holo); -webkit-background-clip: text; background-clip: text; color: transparent;
+  width: fit-content;
+}
+.hero .shield { -webkit-text-fill-color: initial; color: initial; }
+.hero p { max-width: 38rem; color: var(--muted); }
+.hero p.lead { color: var(--ink); font-size: 1.2rem; }
+
+/* HUD */
+.hud {
+  position: sticky; top: 0; z-index: 5;
+  background: color-mix(in srgb, var(--space) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+  padding: 0.75rem 0;
+}
+.hud .wrap { display: flex; flex-direction: column; gap: 0.6rem; }
+.xp {
+  position: relative; height: 2.4rem; border-radius: 1.2rem;
+  background: var(--panel-2); border: 1px solid var(--line); overflow: hidden;
+}
+.xp-fill { position: absolute; inset: 0 auto 0 0; width: 0%; background: var(--holo); background-size: 46rem 100%; transition: width 0.6s ease; }
+.xp-label {
+  position: absolute; top: 50%; left: 0.3rem; transform: translateY(-50%);
+  background: var(--space); color: var(--ink);
+  font: 800 1rem/1 var(--font-display); font-variant-numeric: tabular-nums;
+  padding: 0.5rem 0.8rem 0.4rem; border-radius: 1rem;
+}
+.planets { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; font-size: 0.85rem; }
+.planets li { padding: 0.15rem 0.7rem; border-radius: 1rem; border: 1px solid var(--line); color: var(--muted); }
+.planets li[aria-current] { background: var(--ink); color: var(--space); border-color: var(--ink); font-weight: 700; }
+
+/* Planet + steps */
+.planet-head { padding: 2.5rem 0 0.5rem; }
+.planet-head h2 { font-size: 2.1rem; font-weight: 800; }
+.big-idea { font-size: 1.3rem; }
+.steps { list-style: none; margin: 0; padding: 1.5rem 0 0; display: flex; flex-direction: column; gap: 1.5rem; }
+.step {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 20px;
+  padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;
+}
+.step.current { border-color: var(--accent); box-shadow: 0 0 0 3px #7fd8ff26; }
+.step.done { border-color: var(--good); }
+.step-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.num {
+  font: 800 1.3rem/1 var(--font-display); width: 2.5rem; height: 2.5rem; flex: none;
+  display: grid; place-items: center; padding-top: 0.15rem;
+  border-radius: 50%; background: var(--panel-2); border: 2px solid var(--line);
+}
+.step.done .num { background: var(--good); color: var(--space); border-color: var(--good); }
+.step-head h3 { font-size: 1.45rem; font-weight: 800; flex: 1 1 14rem; }
+.xp-pill { font-size: 0.85rem; font-weight: 700; padding: 0.2rem 0.7rem; border-radius: 1rem; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.step.done .xp-pill { background: var(--good); color: var(--space); border-color: var(--good); }
+
+/* Buttons */
+button { font: inherit; color: inherit; cursor: pointer; }
+.btn {
+  background: var(--panel-2); border: 2px solid var(--line); border-radius: 12px;
+  padding: 0.55rem 1rem; font-weight: 700; min-height: 2.75rem;
+}
+.btn:hover { border-color: var(--accent); }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--space); border-color: var(--ink); }
+.btn.primary { background: var(--ink); color: var(--space); border-color: var(--ink); }
+.btn.primary:hover { background: #fff; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+
+.feedback { border-radius: 12px; padding: 0.75rem 1rem; border-left: 6px solid var(--line); background: var(--panel-2); min-height: 3rem; }
+.feedback:empty { display: none; }
+.feedback.good { border-left-color: var(--good); }
+.feedback.nudge { border-left-color: var(--warn); }
+.feedback.bad { border-left-color: var(--bad); }
+.feedback::before { font-weight: 700; display: block; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.feedback.good::before { content: "Nice"; color: var(--good); }
+.feedback.nudge::before { content: "Think it through"; color: var(--warn); }
+.feedback.bad::before { content: "Breach (simulated)"; color: var(--bad); }
+
+.cat-note { background: var(--panel-2); border-radius: 12px; padding: 0.9rem 1rem; }
+.screen {
+  background: #0c0920; border: 1px solid var(--line); border-radius: 12px; padding: 1rem;
+  min-height: 4.5rem; display: flex; flex-direction: column; gap: 0.35rem; justify-content: center;
+}
+.screen .cap { font-size: 0.8rem; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+.screen .show { font-size: 1.3rem; overflow-wrap: anywhere; }
+
+/* Step 2 */
+.cargo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.cargo li { background: var(--panel-2); border-radius: 12px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.6rem; border-left: 6px solid var(--line); }
+.cargo li.right { border-left-color: var(--good); }
+.cargo .why { color: var(--muted); }
+.cargo .why:empty { display: none; }
+
+/* Code */
+.glossary { display: grid; grid-template-columns: 1fr; gap: 0.5rem; margin: 0; }
+.glossary div { background: var(--panel-2); border-radius: 12px; padding: 0.6rem 0.9rem; }
+.glossary dt { font-family: var(--font-mono); font-weight: 700; color: var(--accent); }
+.glossary dd { margin: 0; }
+@media (min-width: 34rem) { .glossary { grid-template-columns: 1fr 1fr; } }
+.code { list-style: none; margin: 0; padding: 0; counter-reset: ln; display: flex; flex-direction: column; gap: 0.4rem; }
+.code > li { counter-increment: ln; }
+.line {
+  width: 100%; text-align: left; display: grid; grid-template-columns: 1.6rem 1fr; column-gap: 0.6rem;
+  background: #0c0920; border: 2px solid var(--line); border-radius: 12px; padding: 0.6rem 0.8rem;
+}
+button.line:hover { border-color: var(--accent); }
+.line::before { content: counter(ln); color: var(--muted); font-family: var(--font-mono); grid-row: 1 / span 2; }
+.line code { background: none; padding: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.line .tr { grid-column: 2; color: var(--muted); font-size: 0.95rem; }
+.line.right { border-color: var(--good); }
+.line.wrong { border-color: var(--warn); }
+.line.new { border-color: var(--good); }
+.tag { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; background: var(--good); color: var(--space); border-radius: 6px; padding: 0.05rem 0.4rem; margin-right: 0.4rem; }
+
+.choices { display: flex; flex-direction: column; gap: 0.6rem; }
+.choice { text-align: left; background: var(--panel-2); border: 2px solid var(--line); border-radius: 12px; padding: 0.8rem 1rem; }
+.choice:hover { border-color: var(--accent); }
+.choice.right { border-color: var(--good); }
+.choice.wrong { border-color: var(--warn); }
+.choice code { background: #0c0920; }
+
+/* Field test */
+.field { display: flex; flex-direction: column; gap: 0.4rem; }
+.field label { font-weight: 700; }
+.field input[type="text"] {
+  font: 400 1rem/1.4 var(--font-mono); color: var(--ink); background: #0c0920;
+  border: 2px solid var(--line); border-radius: 12px; padding: 0.7rem 0.8rem; width: 100%;
+}
+.toggle { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; }
+.toggle input { width: 1.4rem; height: 1.4rem; accent-color: var(--good); }
+.device { margin: 0; background: #0c0920; border: 1px solid var(--line); border-radius: 12px; padding: 1rem; display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.4rem 0.8rem; }
+.device dt { color: var(--muted); font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; padding-top: 0.15rem; }
+.device dd { margin: 0; overflow-wrap: anywhere; font-family: var(--font-mono); }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.checks li { display: flex; gap: 0.6rem; color: var(--muted); }
+.checks li::before { content: "○"; }
+.checks li.ticked { color: var(--ink); }
+.checks li.ticked::before { content: "✓"; color: var(--good); font-weight: 700; }
+
+/* Report */
+.report { margin: 0; background: #0c0920; border: 1px solid var(--line); border-radius: 12px; padding: 1rem; display: flex; flex-direction: column; gap: 0.8rem; }
+.report dt { color: var(--accent); font-weight: 700; font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.report dd { margin: 0; }
+.report ol { margin: 0; padding-left: 1.3rem; }
+
+/* Finale */
+.finale { margin: 2rem 0 0; padding: 1.75rem 1.5rem; border-radius: 20px; background: var(--panel); border: 2px dashed var(--line); display: flex; flex-direction: column; gap: 1rem; }
+.finale.online { border: 2px solid transparent; background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--holo) border-box; }
+.finale h2 { font-size: 1.9rem; font-weight: 800; }
+.repairs { display: flex; flex-direction: column; gap: 1rem; }
+.repair { background: var(--panel-2); border-radius: 12px; padding: 1rem; display: flex; flex-direction: column; gap: 0.7rem; }
+.repair .choice { background: var(--panel); }
+footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .xp-fill { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap stack">
+    <h1>Shields Up <span class="shield" aria-hidden="true">🛡️</span></h1>
+    <p class="lead">A security crash course where your code is the ship. No coding or security experience needed: every word gets explained the first time you meet it.</p>
+    <p>You'll fly through five planets. Each one hardens one system on <span data-w="app"></span>, a pretend app from the pretend company <span data-w="company"></span>. <span data-w="app"></span> customizes the <span data-w="mouse"></span> mouse, the <span data-w="keyboard"></span> keyboard and the <span data-w="headset"></span> headset, so you learn to write safe code and to spot unsafe code when you test.</p>
+  </div>
+</header>
+
+<div class="hud">
+  <div class="wrap">
+    <div class="xp" id="xp" role="progressbar" aria-label="Experience points" aria-valuemin="0" aria-valuemax="150" aria-valuenow="0">
+      <div class="xp-fill" id="xp-fill"></div>
+      <span class="xp-label" id="xp-label">0 / 150 XP</span>
+    </div>
+    <ol class="planets" aria-label="Planets">
+      <li aria-current="step">1 · Shields</li>
+      <li>2 · Airlocks</li>
+      <li>3 · Uncharted</li>
+      <li>4 · Uncharted</li>
+      <li>5 · Uncharted</li>
+    </ol>
+  </div>
+</div>
+
+<main class="wrap">
+  <section class="planet-head stack" aria-labelledby="p1">
+    <h2 id="p1">Planet 1: Shields</h2>
+    <p class="big-idea">The big idea of this planet fits in one sentence: <strong>if you didn't write it, don't trust it.</strong></p>
+    <p><span data-w="app"></span> lets players share lighting profiles as files. Your mission is to learn why a shared file can be dangerous, find the weak spot in the code, fix it, and test the fix like a QA pro.</p>
+  </section>
+
+  <ol class="steps">
+
+    <!-- STEP 1 -->
+    <li class="step" id="step-1">
+      <div class="step-head"><span class="num" aria-hidden="true">1</span><h3>Flight school: text vs. instructions</h3><span class="xp-pill">5 XP</span></div>
+      <p>Lots of apps, even desktop ones, are built from web pages. A web page is made of <strong>HTML</strong>: text mixed with instructions for the browser, the program that draws the page.</p>
+      <p>Instructions live between angle brackets, like <code>&lt;b&gt;</code>, which means "make this bold." The browser doesn't show the brackets. It follows them.</p>
+      <p class="cat-note">🐈‍⬛ Think of a cat reading a sticky note. If the note says "feed me," a normal reader just reads it. A browser is the kind of reader that actually goes and does it.</p>
+      <p>Here's the same line, <code>&lt;b&gt;Sparkle&lt;/b&gt;</code>, handled two ways. Try both buttons.</p>
+      <div class="row">
+        <button type="button" class="btn" id="s1-text" aria-pressed="false">Show it as text</button>
+        <button type="button" class="btn" id="s1-html" aria-pressed="false">Follow it as instructions</button>
+      </div>
+      <div class="screen" aria-live="polite">
+        <span class="cap" id="s1-cap">What the player sees</span>
+        <span class="show" id="s1-show">Pick a button to see what happens.</span>
+      </div>
+      <div class="feedback" id="s1-fb" aria-live="polite"></div>
+    </li>
+
+    <!-- STEP 2 -->
+    <li class="step" id="step-2">
+      <div class="step-head"><span class="num" aria-hidden="true">2</span><h3>Spot the untrusted cargo</h3><span class="xp-pill">5 XP</span></div>
+      <p>In security, <strong>input</strong> means anything that comes into your app from outside. Some input is safe because you control it. Some is <strong>untrusted</strong>: a stranger could have written it. An <strong>attacker</strong> is someone who writes input on purpose to make your app misbehave.</p>
+      <p>Sort each one.</p>
+      <ul class="cargo" id="cargo"></ul>
+    </li>
+
+    <!-- STEP 3 -->
+    <li class="step" id="step-3">
+      <div class="step-head"><span class="num" aria-hidden="true">3</span><h3>Asteroid drill: find the weak spot</h3><span class="xp-pill">5 XP</span></div>
+      <p>Below is the code that runs when a player imports a profile into <span data-w="app"></span>. Code is a list of steps the computer follows from top to bottom. Each line has a plain-English translation under it.</p>
+      <h4 class="sr-only">Words in this code</h4>
+      <dl class="glossary">
+        <div><dt>function</dt><dd>A named set of steps. Like a recipe called "importProfile."</dd></div>
+        <div><dt>JSON</dt><dd>A common format for saving data as text, like a labeled packing list.</dd></div>
+        <div><dt>innerHTML</dt><dd>Puts something on the page and follows any instructions inside it.</dd></div>
+        <div><dt>data.name</dt><dd>The profile's name, read straight from the shared file.</dd></div>
+      </dl>
+      <p><strong>Which line could end up following an attacker's instructions?</strong> Think back to step 1.</p>
+      <ol class="code" id="code-pick">
+        <li><button type="button" class="line" data-line="1"><code>function importProfile(fileText) {</code><span class="tr">Here's a recipe called importProfile. It gets handed the text of the shared file.</span></button></li>
+        <li><button type="button" class="line" data-line="2"><code>  const data = JSON.parse(fileText);</code><span class="tr">Unpack the file's text into labeled pieces, and call the bundle "data."</span></button></li>
+        <li><button type="button" class="line" data-line="3"><code>  profileNameEl.innerHTML = data.name;</code><span class="tr">Put the profile's name on the page.</span></button></li>
+        <li><button type="button" class="line" data-line="4"><code>  applyLighting(data.rgb);</code><span class="tr">Send the profile's colors to the mouse's lights.</span></button></li>
+        <li><button type="button" class="line" data-line="5"><code>}</code><span class="tr">End of the recipe.</span></button></li>
+      </ol>
+      <div class="feedback" id="s3-fb" aria-live="polite"></div>
+    </li>
+
+    <!-- STEP 4 -->
+    <li class="step" id="step-4">
+      <div class="step-head"><span class="num" aria-hidden="true">4</span><h3>Patch the hull</h3><span class="xp-pill">5 XP</span></div>
+      <p>Three teammates suggest fixes. Only one truly closes the hole. Pick it.</p>
+      <div class="choices" id="fixes">
+        <button type="button" class="choice" data-fix="a">Search the name for <code>&lt;script&gt;</code> and delete it before showing the name.</button>
+        <button type="button" class="choice" data-fix="b">Show the name as plain text, and turn away any name that isn't short, ordinary text.</button>
+        <button type="button" class="choice" data-fix="c">Add a pop-up before every import: "Only import profiles from people you trust."</button>
+      </div>
+      <div class="feedback" id="s4-fb" aria-live="polite"></div>
+      <div class="stack" id="patched" hidden>
+        <p>Here's the patched recipe. The new lines are the shield.</p>
+        <ol class="code">
+          <li><div class="line"><code>function importProfile(fileText) {</code></div></li>
+          <li><div class="line"><code>  const data = JSON.parse(fileText);</code></div></li>
+          <li><div class="line new"><code>  if (typeof data.name !== "string" || data.name.length &gt; 32) {</code><span class="tr"><span class="tag">New</span>If the name isn't plain text, or it's too long…</span></div></li>
+          <li><div class="line new"><code>    throw new Error("Profile name must be text, 32 characters max");</code><span class="tr">…stop the import and tell the player why.</span></div></li>
+          <li><div class="line new"><code>  }</code></div></li>
+          <li><div class="line new"><code>  profileNameEl.textContent = data.name;</code><span class="tr"><span class="tag">Changed</span>Show the name as text only. Instructions inside stay harmless.</span></div></li>
+          <li><div class="line"><code>  applyLighting(data.rgb);</code></div></li>
+          <li><div class="line"><code>}</code></div></li>
+        </ol>
+      </div>
+    </li>
+
+    <!-- STEP 5 -->
+    <li class="step" id="step-5">
+      <div class="step-head"><span class="num" aria-hidden="true">5</span><h3>Field test</h3><span class="xp-pill">5 XP</span></div>
+      <p>Time to test like QA. Load the sample attack, a name hiding a sneaky instruction, and import it twice: once with shields off (the old code), once with shields on (your fix). Nothing on this page ever actually runs; it tells you what a weak app would have done.</p>
+      <div class="cat-note stack">
+        <p><strong>What does the sample attack say?</strong> <code>&lt;img src=x onerror=alert(1)&gt;</code></p>
+        <p>In plain English: "Show a picture from a place that doesn't exist, and when it fails, run this code." The picture always fails, so the code always runs. Notice there's no <code>&lt;script&gt;</code> in it.</p>
+      </div>
+      <div class="row" role="group" aria-label="Sample profile names">
+        <button type="button" class="btn" data-sample="&lt;img src=x onerror=alert(1)&gt;">Sneaky picture</button>
+        <button type="button" class="btn" data-sample="&lt;svg onload=alert(1)&gt;">Sneaky drawing</button>
+        <button type="button" class="btn" data-sample="Aurora Drift">Friendly name</button>
+        <button type="button" class="btn" data-sample="Midnight Rainbow Glitter Nebula Supernova">Very long name</button>
+      </div>
+      <div class="field">
+        <label for="profile-name">Profile name inside the shared file</label>
+        <input type="text" id="profile-name" value="&lt;img src=x onerror=alert(1)&gt;" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="row">
+        <label class="toggle" for="shields-on"><input type="checkbox" id="shields-on"> Shields on (use the fixed code)</label>
+        <button type="button" class="btn primary" id="import-btn">Import profile</button>
+      </div>
+      <dl class="device">
+        <dt>Device</dt><dd><span data-w="mouse"></span> training mouse</dd>
+        <dt>Profile</dt><dd id="dev-profile">None loaded</dd>
+      </dl>
+      <div class="feedback" id="s5-fb" aria-live="polite"></div>
+      <div class="stack">
+        <p><strong>Your test run</strong></p>
+        <ul class="checks" id="checks">
+          <li id="t-off">Attack with shields off: watch the bug happen</li>
+          <li id="t-on">Same attack with shields on: watch the fix hold</li>
+          <li id="t-normal">A friendly name with shields on: the fix didn't break normal use</li>
+          <li id="t-long">A very long name with shields on: the 32-character limit holds</li>
+        </ul>
+        <p class="feedback" id="s5-star" aria-live="polite"></p>
+      </div>
+    </li>
+
+    <!-- STEP 6 -->
+    <li class="step" id="step-6">
+      <div class="step-head"><span class="num" aria-hidden="true">6</span><h3>QA lens: report it</h3><span class="xp-pill">5 XP</span></div>
+      <p>You caught this before it shipped. Here it is written up as a bug report. Security people call this bug <strong>XSS</strong> (cross-site scripting): getting a page to follow an attacker's instructions.</p>
+      <dl class="report">
+        <div><dt>App version</dt><dd><span data-w="app"></span> 0.1 (training build)</dd></div>
+        <div><dt>OS</dt><dd>Windows 11</dd></div>
+        <div><dt>Device</dt><dd>Any <span data-w="company"></span> device. The bug is in the app, not the hardware.</dd></div>
+        <div><dt>Description</dt><dd>Importing a profile shows its name as HTML, so a shared profile file can run code inside the app.</dd></div>
+        <div><dt>Steps</dt><dd><ol>
+          <li>Create a profile file with the name <code>&lt;img src=x onerror=alert(1)&gt;</code></li>
+          <li>Open <span data-w="app"></span>, go to Profiles, select Import</li>
+          <li>Choose the file</li>
+        </ol></dd></div>
+        <div><dt>Actual</dt><dd>A pop-up appears: the profile name ran as code.</dd></div>
+        <div><dt>Expected</dt><dd>The name displays as plain text, or the import is rejected with a clear error.</dd></div>
+      </dl>
+      <p><strong>Which field makes a developer drop everything?</strong></p>
+      <div class="row" id="fields">
+        <button type="button" class="btn" data-field="description">Description</button>
+        <button type="button" class="btn" data-field="steps">Steps</button>
+        <button type="button" class="btn" data-field="actual">Actual</button>
+        <button type="button" class="btn" data-field="expected">Expected</button>
+      </div>
+      <div class="feedback" id="s6-fb" aria-live="polite"></div>
+    </li>
+  </ol>
+
+  <section class="finale" id="finale" aria-labelledby="finale-h">
+    <h2 id="finale-h">Shield generator offline</h2>
+    <p id="finale-p" aria-live="polite">Finish all six steps to bring it online. 0 of 6 done.</p>
+    <div class="repairs" id="repairs" hidden></div>
+    <p>Curious for more? The <a href="https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html">OWASP XSS prevention cheat sheet</a> is the industry reference.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Made with 💖 by The Edge Case Wrangler 🐈‍⬛</div>
+</footer>
+
+<script>
+/* ============================================================
+   THE MADE-UP WORLD. Every company and device name on this page
+   comes from here. Change a value once and it changes everywhere.
+   ============================================================ */
+const WORLD = {
+  company: "Starwhisker Labs",
+  app: "Lumen",
+  mouse: "Zoomie",
+  keyboard: "Clacker",
+  headset: "Purrcast",
+  community: "the Starwhisker Discord"
+};
+
+/* ---------- tiny helpers (no innerHTML anywhere, on purpose) ---------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const world = (str) => str.replace(/\{(\w+)\}/g, (m, k) => (k in WORLD ? WORLD[k] : m));
+function fmt(str) {                       // `backticks` become <code>, built safely
+  const frag = document.createDocumentFragment();
+  world(str).split("`").forEach((part, i) => {
+    if (i % 2) { const c = document.createElement("code"); c.textContent = part; frag.append(c); }
+    else frag.append(part);
+  });
+  return frag;
+}
+function say(node, kind, str) { node.className = "feedback " + kind; node.replaceChildren(fmt(str)); }
+function el(tag, props = {}, kids = []) {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
+}
+$$("[data-w]").forEach((n) => { n.textContent = WORLD[n.dataset.w] || ""; });
+
+/* ---------- progress ---------- */
+const TOTAL_XP = 150, STEP_XP = 5, STEPS = 6;
+const state = { xp: 0, done: new Set(), miss: new Set() };
+
+function markCurrent() {
+  $$(".step").forEach((s) => s.classList.remove("current"));
+  for (let i = 1; i <= STEPS; i++) {
+    if (!state.done.has(i)) { $("#step-" + i).classList.add("current"); break; }
+  }
+}
+function renderXP() {
+  $("#xp-fill").style.width = (state.xp / TOTAL_XP) * 100 + "%";
+  $("#xp-label").textContent = state.xp + " / " + TOTAL_XP + " XP";
+  $("#xp").setAttribute("aria-valuenow", String(state.xp));
+  if (state.done.size < STEPS) {
+    $("#finale-p").textContent = "Finish all six steps to bring it online. " + state.done.size + " of 6 done.";
+  }
+}
+function award(step) {
+  if (state.done.has(step)) return;
+  state.done.add(step);
+  state.xp += STEP_XP;
+  const card = $("#step-" + step);
+  card.classList.add("done");
+  $(".xp-pill", card).textContent = "✓ 5 XP earned";
+  renderXP();
+  markCurrent();
+  if (state.done.size === STEPS) finish();
+}
+
+/* ---------- step 1: text vs instructions ---------- */
+const s1 = { text: false, html: false };
+function step1(mode) {
+  s1[mode] = true;
+  $("#s1-text").setAttribute("aria-pressed", String(mode === "text"));
+  $("#s1-html").setAttribute("aria-pressed", String(mode === "html"));
+  const show = $("#s1-show");
+  if (mode === "text") {
+    show.replaceChildren("<b>Sparkle</b>");
+    say($("#s1-fb"), "good", "Shown as text, the brackets are right there on screen. Nothing got followed.");
+  } else {
+    show.replaceChildren(el("strong", { textContent: "Sparkle" }));
+    say($("#s1-fb"), "good", "Followed as instructions, the brackets vanish and the word turns bold. Harmless here. Now picture a stranger choosing the instructions.");
+  }
+  if (s1.text && s1.html) award(1);
+}
+$("#s1-text").addEventListener("click", () => step1("text"));
+$("#s1-html").addEventListener("click", () => step1("html"));
+
+/* ---------- step 2: sort the cargo ---------- */
+const CARGO = [
+  { text: "A lighting profile file someone shared in {community}", untrusted: true,
+    why: "Untrusted. A stranger could have written every character in that file.",
+    nudge: "Who typed what's inside that file? Could you vouch for them?" },
+  { text: "A button label you typed into your own code", untrusted: false,
+    why: "Trusted. You wrote it, and nobody outside the team can change it.",
+    nudge: "Who wrote this one? Can anyone outside the team change it?" },
+  { text: "A profile name a player types into {app}", untrusted: true,
+    why: "Untrusted. Most players are lovely. The app can't tell which ones aren't.",
+    nudge: "Could an attacker be the one doing the typing?" },
+  { text: "The product name a device announces when it's plugged in", untrusted: true,
+    why: "Untrusted. Devices can lie. A gadget built to attack can announce itself as a {mouse}.",
+    nudge: "Does {app} have proof of what's really on the other end of the cable?" },
+  { text: "The list of colors built into {app}'s color picker", untrusted: false,
+    why: "Trusted. It ships inside the app, written by the team.",
+    nudge: "Did this arrive from outside, or did the team write it?" },
+  { text: "A macro (a saved sequence of key presses) for the {keyboard} keyboard, pasted from a forum post", untrusted: true,
+    why: "Untrusted. It came from outside, so it gets checked like any other cargo.",
+    nudge: "Where did this start its journey?" }
+];
+let cargoRight = 0;
+CARGO.forEach((item, i) => {
+  const why = el("p", { className: "why" });
+  why.setAttribute("aria-live", "polite");
+  const mk = (label, isUntrusted) => {
+    const b = el("button", { type: "button", className: "btn", textContent: label });
+    b.addEventListener("click", () => {
+      if (isUntrusted === item.untrusted) {
+        li.classList.add("right");
+        $$("button", li).forEach((x) => { x.disabled = true; });
+        b.setAttribute("aria-pressed", "true");
+        why.replaceChildren(fmt("✓ " + item.why));
+        if (++cargoRight === CARGO.length) award(2);
+      } else {
+        state.miss.add("untrusted");
+        why.replaceChildren(fmt("Hmm. " + item.nudge));
+      }
+    });
+    return b;
+  };
+  const li = el("li", {}, [
+    el("p", {}, [fmt(item.text)]),
+    el("div", { className: "row" }, [mk("Trusted", false), mk("Untrusted", true)]),
+    why
+  ]);
+  $("#cargo").append(li);
+});
+
+/* ---------- step 3: find the weak line ---------- */
+const LINE_FB = {
+  1: "This line only names the recipe. Nothing has happened to the file yet. Which line puts something on the page?",
+  2: "Unpacking isn't obeying. `JSON.parse` reads the packing list without following it. Which line hands the name to a reader that follows instructions?",
+  4: "Good instinct: `data.rgb` came from the stranger's file too, and it deserves its own check. This line sends colors to the lights, though. Which line hands text to a reader that follows instructions?",
+  5: "That's the closing bracket, the end of the recipe. Look back up for the line that puts the name on the page."
+};
+$$("#code-pick .line").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const n = Number(btn.dataset.line);
+    if (n === 3) {
+      $$("#code-pick .line").forEach((b) => { b.classList.remove("wrong"); b.disabled = true; });
+      btn.classList.add("right");
+      say($("#s3-fb"), "good", "Line 3. `innerHTML` follows any instructions inside `data.name`, and `data.name` came straight from a stranger's file. If you didn't write it, don't trust it.");
+      award(3);
+    } else {
+      state.miss.add("sink");
+      btn.classList.add("wrong");
+      say($("#s3-fb"), "nudge", LINE_FB[n]);
+    }
+  });
+});
+
+/* ---------- step 4: pick the fix ---------- */
+const FIX_FB = {
+  a: "Attackers have dozens of ways to sneak in instructions without ever writing the word script. Can a list of banned words ever be complete?",
+  c: "Now the player is doing security's job. If they click OK anyway, is the hole still there?"
+};
+$$("#fixes .choice").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.fix === "b") {
+      $$("#fixes .choice").forEach((b) => { b.classList.remove("wrong"); b.disabled = true; });
+      btn.classList.add("right");
+      say($("#s4-fb"), "good", "That closes it. You changed how the name is displayed, so instructions hidden inside have nobody to obey them. The type and length check is a second shield behind the first.");
+      $("#patched").hidden = false;
+      award(4);
+    } else {
+      state.miss.add("fix");
+      btn.classList.add("wrong");
+      say($("#s4-fb"), "nudge", FIX_FB[btn.dataset.fix]);
+    }
+  });
+});
+
+/* ---------- step 5: field test (a simulation: the name is only ever READ) ---------- */
+function analyse(name) {
+  const tag = /<\s*[a-zA-Z\/!]/.test(name);
+  const h = name.match(/<[a-zA-Z][^>]*?\son[a-z]+\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*))/i);
+  const handler = h ? (h[1] ?? h[2] ?? h[3] ?? "") : null;
+  const script = /<\s*script\b/i.test(name);
+  const jsLink = /<[a-zA-Z][^>]*?(?:href|src)\s*=\s*["']?\s*javascript\s*:/i.test(name);
+  return { tag, handler, script, jsLink };
+}
+const tests = { "t-off": false, "t-on": false, "t-normal": false, "t-long": false };
+function tick(id) {
+  if (tests[id]) return;
+  tests[id] = true;
+  $("#" + id).classList.add("ticked");
+}
+function importProfile() {
+  const name = $("#profile-name").value;
+  const shields = $("#shields-on").checked;
+  const fb = $("#s5-fb"), prof = $("#dev-profile");
+  if (name.trim() === "") { say(fb, "nudge", "The profile needs a name before you can import it. Type one, or pick a sample."); return; }
+  const a = analyse(name);
+  const tooLong = name.length > 32;
+
+  if (shields) {
+    if (tooLong) {
+      prof.textContent = "None loaded";
+      say(fb, "good", "Import stopped: \"Profile name must be text, 32 characters max.\" This name is " + name.length + " characters, and the player was told why.");
+      tick("t-long");
+    } else if (a.tag) {
+      prof.textContent = name;
+      say(fb, "good", "Shields held. The name shows exactly as typed, brackets and all. Brackets on screen mean it was treated as text, so nothing ran.");
+    } else {
+      prof.textContent = name;
+      say(fb, "good", "Profile loaded. Ordinary names still work, so the fix didn't break anything.");
+      tick("t-normal");
+    }
+    if (a.tag) tick("t-on");
+  } else {
+    if (a.handler !== null) {
+      prof.textContent = "⚠ Not a name. The app followed it as instructions.";
+      say(fb, "bad", "A weak app would have run this code: `" + (a.handler || "(empty)") + "`. Here it's a harmless pop-up. A real attacker would pick something worse.");
+    } else if (a.jsLink) {
+      prof.textContent = "⚠ Not a name. The app followed it as instructions.";
+      say(fb, "bad", "A weak app would have shown a link that runs the attacker's code the moment a player clicks it.");
+    } else if (a.script) {
+      prof.textContent = "(blank)";
+      say(fb, "nudge", "Surprise: a `<script>` added this way doesn't run. That's why attackers use tricks like the sneaky picture, and why deleting `<script>` was never a real fix. What does the sneaky picture use instead?");
+    } else if (a.tag) {
+      prof.textContent = "⚠ Not a name. The app followed it as instructions.";
+      say(fb, "nudge", "No code ran this time, but the app still followed the name as instructions. The hole is open. What could a less friendly name do with it?");
+    } else {
+      prof.textContent = name;
+      say(fb, "nudge", "Loaded fine. Ordinary names work with shields off too. Why does that make this bug so easy to miss?");
+    }
+    if (a.tag) tick("t-off");
+  }
+
+  if (tests["t-off"] && tests["t-on"]) award(5);
+  if (Object.values(tests).every(Boolean)) {
+    say($("#s5-star"), "good", "✦ Thorough tester. You checked the attack, the fix, normal use and the limit. That's a full test pass.");
+  }
+}
+$("#import-btn").addEventListener("click", importProfile);
+$("#profile-name").addEventListener("keydown", (e) => { if (e.key === "Enter") importProfile(); });
+$$("[data-sample]").forEach((b) => b.addEventListener("click", () => {
+  $("#profile-name").value = b.dataset.sample;
+  $("#profile-name").focus();
+}));
+
+/* ---------- step 6: the report ---------- */
+const FIELD_FB = {
+  description: "Close. The Description makes the claim. Which field proves it really happened?",
+  steps: "The Steps let a developer see it for themselves, and that matters a lot. Which field tells them what they'll see when they get there?",
+  expected: "Expected is the calm version, where everything works. Which field holds the alarming part?"
+};
+$$("#fields .btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.field === "actual") {
+      $$("#fields .btn").forEach((b) => { b.disabled = true; });
+      btn.setAttribute("aria-pressed", "true");
+      say($("#s6-fb"), "good", "Actual. \"The profile name ran as code\" is the proof. A stranger's file running code inside the app is a drop-everything bug.");
+      award(6);
+    } else {
+      state.miss.add("report");
+      say($("#s6-fb"), "nudge", FIELD_FB[btn.dataset.field]);
+    }
+  });
+});
+
+/* ---------- finale + second pass on anything missed ---------- */
+const REPAIRS = {
+  untrusted: {
+    q: "{app} syncs a nickname for your {headset} headset from the cloud. A player typed that nickname on a different computer. Is it trusted?",
+    options: [
+      { t: "Trusted", fb: "Follow it back to where it started. Who wrote those characters?" },
+      { t: "Untrusted", right: true, fb: "Untrusted. The cloud only carried it. Someone outside your code still wrote it." }
+    ]
+  },
+  sink: {
+    q: "A shared macro for the {keyboard} has a label. Which line is safe for showing that label?",
+    options: [
+      { t: "`tooltipEl.innerHTML = macro.label;`", fb: "`innerHTML` follows instructions. Would you want it following a stranger's?" },
+      { t: "`tooltipEl.textContent = macro.label;`", right: true, fb: "`textContent` shows the label as text only, so instructions inside stay harmless." }
+    ]
+  },
+  fix: {
+    q: "A teammate makes {app} refuse any profile name containing the word onerror. Is the hole closed?",
+    options: [
+      { t: "Yes, closed", fb: "Load the sneaky drawing in the field test. Does it use the word onerror?" },
+      { t: "No, still open", right: true, fb: "Still open. onerror is one trick among many, and onload is another. Change how the name is displayed and the whole family of tricks stops working." }
+    ]
+  },
+  report: {
+    q: "Which sentence belongs in the Actual field of a bug report?",
+    options: [
+      { t: "The name should display as plain text.", fb: "That's what should happen, so it goes in Expected. Which one says what did happen?" },
+      { t: "A pop-up appeared: the profile name ran as code.", right: true, fb: "That's it. Actual is what you saw, stated plainly enough that nobody can argue with it." },
+      { t: "XSS is really dangerous.", fb: "True, but it's an opinion. Which one reports what you saw?" }
+    ]
+  }
+};
+function finish() {
+  const finale = $("#finale");
+  finale.classList.add("online");
+  $("#finale-h").textContent = "🛡️✨🐈‍⬛ Shield generator online";
+  const missed = Object.keys(REPAIRS).filter((k) => state.miss.has(k));
+  const base = "Planet 1 complete. You can now explain XSS, spot it in code, fix it, and report it. Next stop: Airlocks.";
+  const box = $("#repairs");
+  if (missed.length === 0) {
+    $("#finale-p").textContent = base + " Flawless flight: not one wrong turn.";
+    return;
+  }
+  $("#finale-p").textContent = base + " One last lap first: " + missed.length + " quick repair" + (missed.length > 1 ? "s" : "") + " on the spots that wobbled. Wrong turns are how the map gets drawn.";
+  let fixed = 0;
+  missed.forEach((key) => {
+    const r = REPAIRS[key];
+    const fb = el("div", { className: "feedback" });
+    fb.setAttribute("aria-live", "polite");
+    const opts = el("div", { className: "choices" });
+    r.options.forEach((o) => {
+      const b = el("button", { type: "button", className: "choice" }, [fmt(o.t)]);
+      b.addEventListener("click", () => {
+        if (o.right) {
+          $$("button", opts).forEach((x) => { x.classList.remove("wrong"); x.disabled = true; });
+          b.classList.add("right");
+          say(fb, "good", o.fb);
+          if (++fixed === missed.length) {
+            $("#finale-p").textContent = base + " All repairs done. Those are the ideas you'll remember longest.";
+          }
+        } else {
+          b.classList.add("wrong");
+          say(fb, "nudge", o.fb);
+        }
+      });
+      opts.append(b);
+    });
+    box.append(el("div", { className: "repair" }, [el("p", {}, [el("strong", {}, [fmt(r.q)])]), opts, fb]));
+  });
+  box.hidden = false;
+}
+
+renderXP();
+markCurrent();
+</script>
+</body>
+</html>
