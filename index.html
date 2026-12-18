@@ -247,9 +247,9 @@ footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
 
 <section class="hud" aria-label="Your progress">
   <div class="wrap">
-    <div class="xp" id="xp" role="progressbar" aria-label="Experience points" aria-valuemin="0" aria-valuemax="150" aria-valuenow="0">
+    <div class="xp" id="xp" role="progressbar" aria-label="Experience points" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0">
       <div class="xp-fill" id="xp-fill"></div>
-      <span class="xp-label" id="xp-label">0 / 150 XP</span>
+      <span class="xp-label" id="xp-label">0 / 30 XP</span>
     </div>
     <ol class="planets" aria-label="Planets">
       <li aria-current="step">1 · Shields</li>
@@ -457,7 +457,8 @@ function el(tag, props = {}, kids = []) {
 $$("[data-w]").forEach((n) => { n.textContent = WORLD[n.dataset.w] || ""; });
 
 /* ---------- progress ---------- */
-const TOTAL_XP = 150, STEP_XP = 5, STEPS = 6;
+// The bar counts Planet 1 only, so finishing it fills the bar.
+const STEP_XP = 5, STEPS = 6, TOTAL_XP = STEP_XP * STEPS;
 const state = { xp: 0, done: new Set(), miss: new Set() };
 
 /* Lock a group of answer buttons once the right one is picked. */
