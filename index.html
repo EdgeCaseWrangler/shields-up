@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; script-src 'self' 'sha256-PgZODRxgOIltrYhaTb6OtKE8UFWpU9bAyWj/hpZ03bI='">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shields Up</title>
 <style>
@@ -144,7 +145,9 @@ button.line.right[aria-disabled="true"]:hover, .choice.right[aria-disabled="true
 .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
 
 .feedback { border-radius: 12px; padding: 0.75rem 1rem; border-left: 6px solid var(--line); background: var(--panel-2); min-height: 3rem; }
-.feedback:empty { display: none; }
+/* Empty, it takes no room but stays on the page. Why: some screen readers only announce a
+   live region that was already there before its text arrived, and display:none hides it. */
+.feedback:empty { min-height: 0; padding: 0; border: 0; margin-top: -1rem; }
 .feedback.good { border-left-color: var(--good); }
 .feedback.nudge { border-left-color: var(--warn); }
 .feedback.bad { border-left-color: var(--bad); }
@@ -166,7 +169,7 @@ button.line.right[aria-disabled="true"]:hover, .choice.right[aria-disabled="true
 .cargo li { background: var(--panel-2); border-radius: 12px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.6rem; border-left: 6px solid var(--line); }
 .cargo li.right { border-left-color: var(--good); }
 .cargo .why { color: var(--muted); }
-.cargo .why:empty { display: none; }
+.cargo .why:empty { margin-top: -0.6rem; }
 
 /* Code */
 .glossary { display: grid; grid-template-columns: 1fr; gap: 0.5rem; margin: 0; }
@@ -187,6 +190,11 @@ button.line:hover { border-color: var(--accent); }
 .line.right { border-color: var(--good); }
 .line.wrong { border-color: var(--warn); }
 .line.new { border-color: var(--good); }
+/* Right and wrong say so in words too, because a green edge and a yellow edge look alike to some people. */
+button.line.right::after, button.line.wrong::after { grid-column: 2; font-weight: 700; font-size: 0.9rem; }
+.choice.right::before, .choice.wrong::before { display: block; font-weight: 700; font-size: 0.9rem; }
+button.line.right::after, .choice.right::before { content: "✓ Right"; color: var(--good); }
+button.line.wrong::after, .choice.wrong::before { content: "Not this one"; color: var(--warn); }
 .tag { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; background: var(--good); color: var(--space); border-radius: 6px; padding: 0.05rem 0.4rem; margin-right: 0.4rem; }
 
 .choices { display: flex; flex-direction: column; gap: 0.6rem; }
@@ -201,7 +209,7 @@ button.line:hover { border-color: var(--accent); }
 .field label { font-weight: 700; }
 .field input[type="text"] {
   font: 400 1rem/1.4 var(--font-mono); color: var(--ink); background: #0c0920;
-  border: 2px solid var(--line); border-radius: 12px; padding: 0.7rem 0.8rem; width: 100%;
+  border: 2px solid var(--muted); border-radius: 12px; padding: 0.7rem 0.8rem; width: 100%;
 }
 .toggle { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; }
 .toggle input { width: 1.4rem; height: 1.4rem; accent-color: var(--good); }
@@ -229,6 +237,12 @@ button.line:hover { border-color: var(--accent); }
 .repair .choice { background: var(--panel); }
 footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* On a very short screen (or a laptop zoomed to 400%) the sticky progress bar would cover
+   nearly everything, so there it scrolls away with the page. */
+@media (max-height: 30rem) {
+  .hud { position: static; }
+  html { scroll-padding-top: 1rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .xp-fill { transition: none; }
@@ -272,7 +286,7 @@ footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
 
     <!-- STEP 1 -->
     <li class="step" id="step-1">
-      <div class="step-head"><span class="num" aria-hidden="true">1</span><h3>Flight school: text vs. instructions</h3><span class="xp-pill">5 XP</span></div>
+      <div class="step-head"><span class="num" aria-hidden="true">1</span><h3>Flight School: Text vs. Instructions</h3><span class="xp-pill">5 XP</span></div>
       <p>Lots of apps, even desktop ones, are built from web pages. A web page is made of <strong>HTML</strong>: text mixed with instructions for the browser, the program that draws the page.</p>
       <p>Instructions live between angle brackets, like <code>&lt;b&gt;</code>, which means "make this bold." The browser doesn't show the brackets. It follows them.</p>
       <p class="cat-note">🐈‍⬛ Think of a cat reading a sticky note. If the note says "feed me," a normal reader just reads it. A browser is the kind of reader that actually goes and does it.</p>
@@ -290,7 +304,7 @@ footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
 
     <!-- STEP 2 -->
     <li class="step" id="step-2">
-      <div class="step-head"><span class="num" aria-hidden="true">2</span><h3>Spot the untrusted cargo</h3><span class="xp-pill">5 XP</span></div>
+      <div class="step-head"><span class="num" aria-hidden="true">2</span><h3>Spot the Untrusted Cargo</h3><span class="xp-pill">5 XP</span></div>
       <p>In security, <strong>input</strong> means anything that comes into your app from outside. Some input is safe because you control it. Some is <strong>untrusted</strong>: a stranger could have written it. An <strong>attacker</strong> is someone who writes input on purpose to make your app misbehave.</p>
       <p>Sort each one.</p>
       <ul class="cargo" id="cargo"></ul>
@@ -298,7 +312,7 @@ footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
 
     <!-- STEP 3 -->
     <li class="step" id="step-3">
-      <div class="step-head"><span class="num" aria-hidden="true">3</span><h3>Asteroid drill: find the weak spot</h3><span class="xp-pill">5 XP</span></div>
+      <div class="step-head"><span class="num" aria-hidden="true">3</span><h3>Asteroid Drill: Find the Weak Spot</h3><span class="xp-pill">5 XP</span></div>
       <p>Below is the code that runs when a player imports a profile into <span data-w="app"></span>. Code is a list of steps the computer follows from top to bottom. Each line has a plain-English translation under it.</p>
       <h4 class="sr-only">Words in this code</h4>
       <dl class="glossary">
@@ -320,7 +334,7 @@ footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
 
     <!-- STEP 4 -->
     <li class="step" id="step-4">
-      <div class="step-head"><span class="num" aria-hidden="true">4</span><h3>Patch the hull</h3><span class="xp-pill">5 XP</span></div>
+      <div class="step-head"><span class="num" aria-hidden="true">4</span><h3>Patch the Hull</h3><span class="xp-pill">5 XP</span></div>
       <p>Three teammates suggest fixes. Only one truly closes the hole. Pick it.</p>
       <div class="choices" id="fixes">
         <button type="button" class="choice" data-fix="a">Search the name for <code>&lt;script&gt;</code> and delete it before showing the name.</button>
@@ -345,7 +359,7 @@ footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
 
     <!-- STEP 5 -->
     <li class="step" id="step-5">
-      <div class="step-head"><span class="num" aria-hidden="true">5</span><h3>Field test</h3><span class="xp-pill">5 XP</span></div>
+      <div class="step-head"><span class="num" aria-hidden="true">5</span><h3>Field Test</h3><span class="xp-pill">5 XP</span></div>
       <p>Time to test like QA. Load the sample attack, a name hiding a sneaky instruction, and import it twice: once with shields off (the old code), once with shields on (your fix). Nothing on this page ever actually runs; it tells you what a weak app would have done.</p>
       <div class="cat-note stack">
         <p><strong>What does the sample attack say?</strong> <code>&lt;img src=x onerror=alert(1)&gt;</code></p>
@@ -353,7 +367,7 @@ footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
       </div>
       <div class="row" role="group" aria-label="Sample profile names">
         <button type="button" class="btn" data-sample="&lt;img src=x onerror=alert(1)&gt;">Sneaky picture</button>
-        <button type="button" class="btn" data-sample="&lt;svg onload=alert(1)&gt;">Sneaky drawing</button>
+        <button type="button" class="btn" data-sample="&lt;iframe onload=alert(1)&gt;">Sneaky window</button>
         <button type="button" class="btn" data-sample="Aurora Drift">Friendly name</button>
         <button type="button" class="btn" data-sample="Midnight Rainbow Glitter Nebula Supernova">Very long name</button>
       </div>
@@ -384,7 +398,7 @@ footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
 
     <!-- STEP 6 -->
     <li class="step" id="step-6">
-      <div class="step-head"><span class="num" aria-hidden="true">6</span><h3>QA lens: report it</h3><span class="xp-pill">5 XP</span></div>
+      <div class="step-head"><span class="num" aria-hidden="true">6</span><h3>QA Lens: Report It</h3><span class="xp-pill">5 XP</span></div>
       <p>You caught this before it shipped. Here it is written up as a bug report. Security people call this bug <strong>XSS</strong> (cross-site scripting): getting a page to follow an attacker's instructions.</p>
       <dl class="report">
         <div><dt>App version</dt><dd><span data-w="app"></span> 0.1 (training build)</dd></div>
@@ -411,7 +425,7 @@ footer { padding: 2.5rem 0 3rem; color: var(--muted); font-size: 0.95rem; }
   </ol>
 
   <section class="finale" id="finale" aria-labelledby="finale-h">
-    <h2 id="finale-h">Shield generator offline</h2>
+    <h2 id="finale-h">Shield Generator Offline</h2>
     <p id="finale-p" aria-live="polite">Finish all six steps to bring it online. 0 of 6 done.</p>
     <div class="repairs" id="repairs" hidden></div>
     <p>Curious for more? The <a href="https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html">OWASP XSS prevention cheat sheet</a> is the industry reference.</p>
@@ -448,7 +462,13 @@ function fmt(str) {                       // `backticks` become <code>, built sa
   });
   return frag;
 }
-function say(node, kind, str) { node.className = "feedback " + kind; node.replaceChildren(fmt(str)); }
+// Strings get the `backtick` treatment. Anything a player typed is passed as code(...) instead,
+// so a backtick or a {word} inside it shows exactly as typed.
+function say(node, kind, ...parts) {
+  node.className = "feedback " + kind;
+  node.replaceChildren(...parts.map((p) => (typeof p === "string" ? fmt(p) : p)));
+}
+const code = (text) => el("code", { textContent: text });
 function el(tag, props = {}, kids = []) {
   const n = Object.assign(document.createElement(tag), props);
   n.append(...kids);
@@ -578,6 +598,7 @@ $$("#code-pick .line").forEach((btn) => {
       $$("#code-pick .line").forEach((b) => b.classList.remove("wrong"));
       lock($$("#code-pick .line"));
       btn.classList.add("right");
+      btn.setAttribute("aria-pressed", "true");
       say($("#s3-fb"), "good", "Line 3. `innerHTML` follows any instructions inside `data.name`, and `data.name` came straight from a stranger's file. If you didn't write it, don't trust it.");
       award(3);
     } else {
@@ -600,6 +621,7 @@ $$("#fixes .choice").forEach((btn) => {
       $$("#fixes .choice").forEach((b) => b.classList.remove("wrong"));
       lock($$("#fixes .choice"));
       btn.classList.add("right");
+      btn.setAttribute("aria-pressed", "true");
       say($("#s4-fb"), "good", "That closes it. You changed how the name is displayed, so instructions hidden inside have nobody to obey them. The type and length check is a second shield behind the first.");
       $("#patched").hidden = false;
       award(4);
@@ -612,19 +634,41 @@ $$("#fixes .choice").forEach((btn) => {
 });
 
 /* ---------- step 5: field test (a simulation: the name is only ever READ) ---------- */
+/* What would a browser make of this name? Ask the browser. DOMParser builds the page parts
+   without running anything or fetching anything, so it is safe to hand it an attack.
+   Why not a search pattern: attackers know hundreds of spellings (a slash where you expect a
+   space, a > inside quotes), and "cats < dogs" looks like a tag but isn't one. */
+const inert = (html) => new DOMParser().parseFromString("<body>" + html, "text/html").body;
+const isJsAddress = (v) => /^javascript:/i.test(v.replace(/[\u0000-\u0020]/g, ""));
 function analyse(name) {
-  const tag = /<\s*[a-zA-Z\/!]/.test(name);
-  const h = name.match(/<[a-zA-Z][^>]*?\son[a-z]+\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*))/i);
-  const handler = h ? (h[1] ?? h[2] ?? h[3] ?? "") : null;
-  const script = /<\s*script\b/i.test(name);
-  const jsLink = /<[a-zA-Z][^>]*?(?:href|src)\s*=\s*["']?\s*javascript\s*:/i.test(name);
+  const body = inert(name);
+  const parts = Array.from(body.querySelectorAll("*"));
+  let handler = null, jsLink = false;
+  for (const part of parts) {
+    for (const { name: attr, value } of Array.from(part.attributes)) {
+      // An svg's own onload doesn't fire when it arrives through innerHTML, so it doesn't count.
+      const quiet = attr === "onload" && part.localName === "svg" && !part.parentElement.closest("svg");
+      if (attr.startsWith("on") && !quiet) handler ??= value;
+      if (part.localName === "iframe" && attr === "src" && isJsAddress(value)) handler ??= value;
+      if (part.localName === "iframe" && attr === "srcdoc") {
+        const inside = inert(value);
+        if (inside.querySelector("script") || analyse(value).handler !== null) handler ??= value;
+      }
+      if (/^(?:xlink:)?href$|^(?:form)?action$/.test(attr) && isJsAddress(value)) jsLink = true;
+    }
+  }
+  const script = parts.some((part) => part.localName === "script");
+  // Brackets the browser swallowed (a comment, a stray closing tag) count as instructions too.
+  const tag = parts.length > 0 || (/[<>]/.test(name) && body.textContent !== name);
   return { tag, handler, script, jsLink };
 }
 const tests = { "t-off": false, "t-on": false, "t-normal": false, "t-long": false };
 function tick(id) {
   if (tests[id]) return;
   tests[id] = true;
-  $("#" + id).classList.add("ticked");
+  const item = $("#" + id);
+  item.classList.add("ticked");
+  item.append(el("span", { className: "sr-only", textContent: " (done)" }));
 }
 function importProfile() {
   const name = $("#profile-name").value;
@@ -651,7 +695,7 @@ function importProfile() {
   } else {
     if (a.handler !== null) {
       prof.textContent = "⚠ Not a name. The app followed it as instructions.";
-      say(fb, "bad", "A weak app would have run this code: `" + (a.handler || "(empty)") + "`. Here it's a harmless pop-up. A real attacker would pick something worse.");
+      say(fb, "bad", "A weak app would have run this code: ", code(a.handler || "(empty)"), ". Here it's a harmless pop-up. A real attacker would pick something worse.");
     } else if (a.jsLink) {
       prof.textContent = "⚠ Not a name. The app followed it as instructions.";
       say(fb, "bad", "A weak app would have shown a link that runs the attacker's code the moment a player clicks it.");
@@ -668,6 +712,7 @@ function importProfile() {
     if (a.tag) tick("t-off");
   }
 
+  fb.append(" " + Object.values(tests).filter(Boolean).length + " of 4 tests done.");
   if (tests["t-off"] && tests["t-on"]) award(5);
   if (Object.values(tests).every(Boolean)) {
     say($("#s5-star"), "good", "✦ Thorough tester. You checked the attack, the fix, normal use and the limit. That's a full test pass.");
@@ -720,7 +765,7 @@ const REPAIRS = {
   fix: {
     q: "A teammate makes {app} refuse any profile name containing the word onerror. Is the hole closed?",
     options: [
-      { t: "Yes, closed", fb: "Load the sneaky drawing in the field test. Does it use the word onerror?" },
+      { t: "Yes, closed", fb: "Load the sneaky window in the field test. Does it use the word onerror?" },
       { t: "No, still open", right: true, fb: "Still open. onerror is one trick among many, and onload is another. Change how the name is displayed and the whole family of tricks stops working." }
     ]
   },
@@ -736,7 +781,7 @@ const REPAIRS = {
 function finish() {
   const finale = $("#finale");
   finale.classList.add("online");
-  $("#finale-h").textContent = "🛡️✨🐈‍⬛ Shield generator online";
+  $("#finale-h").textContent = "🛡️✨🐈‍⬛ Shield Generator Online";
   const missed = Object.keys(REPAIRS).filter((k) => state.miss.has(k));
   const base = "Planet 1 complete. You can now explain XSS, spot it in code, fix it, and report it. Next stop: Airlocks.";
   const box = $("#repairs");
@@ -759,6 +804,7 @@ function finish() {
           $$("button", opts).forEach((x) => x.classList.remove("wrong"));
           lock($$("button", opts));
           b.classList.add("right");
+          b.setAttribute("aria-pressed", "true");
           say(fb, "good", o.fb);
           if (++fixed === missed.length) {
             $("#finale-p").textContent = base + " All repairs done. Those are the ideas you'll remember longest.";
