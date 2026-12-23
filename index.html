@@ -135,8 +135,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn.primary:hover { background: #fff; }
 /* A locked button stays focusable (aria-disabled) instead of using the disabled
    attribute. Why: a disabled button can't hold focus, so the browser dropped
-   keyboard players back to the top of the page right after a correct answer. */
-.btn[aria-disabled="true"] { opacity: 0.55; cursor: default; }
+   keyboard players back to the top of the page right after a correct answer.
+   It looks locked through a darker fill, softer text and a dashed edge, not by fading the
+   whole button: fading dropped its text to about 5:1, and every text color here stays at
+   7:1 or better (soft text on the darker fill is 8.5:1). The picked answer keeps its solid
+   light fill, so it still stands out from the ones you can't press any more. */
+.btn[aria-disabled="true"] { background: var(--panel); color: var(--muted); border-style: dashed; cursor: default; }
+.btn[aria-pressed="true"][aria-disabled="true"] { background: var(--ink); color: var(--space); border-style: solid; }
 [aria-disabled="true"] { cursor: default; }
 .btn[aria-disabled="true"]:hover, button.line[aria-disabled="true"]:hover, .choice[aria-disabled="true"]:hover { border-color: var(--line); }
 button.line.right[aria-disabled="true"]:hover, .choice.right[aria-disabled="true"]:hover { border-color: var(--good); }
